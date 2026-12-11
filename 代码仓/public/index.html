@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>知答工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside class="rail">
+    <a class="brand" href="/dashboard"><span class="mark">知</span><span>知答工作台<small>智能客服后台</small></span></a>
+    <nav aria-label="工作台">
+      <div class="group">运营</div>
+      <a href="/dashboard"><span aria-hidden="true">▥</span>数据看板</a>
+      <a href="/logs"><span aria-hidden="true">▤</span>对话日志</a>
+      <div class="group">搭建与知识</div>
+      <a href="/agents"><span aria-hidden="true">▱</span>Agent 搭建</a>
+      <a href="/qa"><span aria-hidden="true">◇</span>QA 知识库</a>
+      <a href="/rag"><span aria-hidden="true">▥</span>RAG 知识库</a>
+      <div class="group">模型与试用</div>
+      <a href="/"><span aria-hidden="true">⚙</span>模型配置</a>
+      <a href="/trial"><span aria-hidden="true">↗</span>Web 试用</a>
+    </nav>
+    <div class="local"><span></span>本地工作区</div>
+  </aside>
+  <div class="work">
+    <header class="top"><span>工作台</span><span class="slash">/</span><strong id="crumb"></strong></header>
+    <main id="main"></main>
+  </div>
+
+  <template id="model">
+    <div class="page-head"><div><h1>模型配置</h1><p>选择 Agent 共用的预设模型，并测试服务连接。</p></div><a class="button" href="/trial">打开试用页</a></div>
+    <section class="panel settings">
+      <div class="panel-head"><h2>全局模型</h2><span id="configured" class="tag">读取配置</span></div>
+      <form id="model-form" class="pad">
+        <label>选择模型<select name="modelId" required disabled></select></label>
+        <div class="actions"><button class="primary" type="submit" disabled>保存选择</button><button id="test" type="button" disabled>测试连接</button></div>
+        <p class="status" id="model-status" role="status"></p>
+      </form>
+    </section>
+  </template>
+
+  <template id="trial">
+    <div class="page-head"><div><h1>Agent 试用</h1><p>发送问题，查看意图分支、QA 命中和 RAG 文档引用。</p></div>
+      <div class="actions"><select id="agent" aria-label="选择 Agent"></select><a id="trial-edit-agent" class="button" hidden>编辑当前 Agent</a><button id="new-session" type="button">新会话</button></div>
+    </div>
+    <section id="trial-empty" class="panel pad" hidden>
+      <h2>暂无可试用的 Agent</h2>
+      <p>在搭建页新建并保存 Agent 后即可开始试用。</p>
+      <a class="button" href="/agents">前往 Agent 搭建</a>
+    </section>
+    <section class="panel trial">
+      <div class="chat">
+        <div class="trial-session-bar"><span id="trial-session-label"></span><a id="trial-session-log" hidden>查看会话日志</a></div>
+        <button id="trial-older" type="button" class="turn-more" hidden>加载更早轮次</button>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <div class="examples" aria-label="试用问题">
+          <button type="button">七天可以退吗？</button><button type="button">保修期有多久？</button><button type="button">能帮我修改订单地址吗？</button>
+        </div>
+        <form id="chat-form" class="composer">
+          <input name="question" aria-label="试用问题" placeholder="输入试用问题" required maxlength="2000">
+          <button class="primary" type="submit">发送</button>
+        </form>
+        <p class="status" id="chat-status" role="status"></p>
+      </div>
+      <aside id="trace" class="trace"></aside>
+    </section>
+  </template>
+
+  <template id="logs">
+    <div class="page-head"><div><h1>对话日志</h1><p>根据试用记录核对每轮回答的意图、执行路径和知识来源。</p></div><a class="button" href="/trial">打开试用页</a></div>
+    <section class="panel">
+      <form id="log-filter" class="filters">
+        <label>开始日期<input name="dateFrom" type="date"></label>
+        <label>结束日期<input name="dateTo" type="date"></label>
+        <label>Agent<select name="agentId"><option value="">全部 Agent</option></select></label>
+        <label>回答结果<select name="result"><option value="">全部结果</option><option value="qa">QA 直答</option><option value="rag">RAG 回答</option><option value="fallback">兜底</option><option value="failed">执行失败</option></select></label>
+        <label>会话 ID<input name="sessionId" placeholder="输入完整 ID" maxlength="80"></label>
+        <label>关键词<input name="q" placeholder="搜索问题或回答" maxlength="200"></label>
+        <input name="question" type="hidden">
+        <div class="actions"><button type="submit" class="primary">查询</button><a id="all-logs" class="button" href="/logs">清除筛选</a></div>
+      </form>
+      <p id="log-question-filter" class="log-question-filter" hidden></p>
+      <div class="table-wrap"><table><thead><tr><th>会话摘要</th><th>Agent</th><th>匹配结果</th><th>最近消息</th><th>操作</th></tr></thead><tbody id="log-rows"></tbody></table></div>
+      <p class="status pad" id="log-status" role="status"></p>
+      <div class="log-pagination actions" id="log-pagination" hidden><button id="log-prev" type="button">上一页</button><span id="log-page"></span><button id="log-next" type="button">下一页</button></div>
+    </section>
+    <dialog id="details" class="log-dialog">
+      <div class="panel-head"><div><h2>会话详情</h2><p class="status" id="detail-session"></p></div><form method="dialog"><button type="submit">关闭</button></form></div>
+      <div class="log-details-layout">
+        <aside class="log-turns"><h3>对话轮次</h3><button id="log-older" type="button" class="turn-more" hidden>加载更早轮次</button><div id="turn-list"></div><p id="detail-status" class="status" role="status"></p></aside>
+        <div id="detail-body" class="pad"></div>
+      </div>
+    </dialog>
+  </template>
+
+  <template id="dashboard">
+    <div class="page-head"><div><h1>数据看板</h1><p>查看试用会话趋势、回答结果和待排查问题。</p></div><a class="button" href="/trial">打开试用页</a></div>
+    <form id="dashboard-filter" class="panel filters dashboard-filters" aria-label="统计筛选">
+      <label>开始日期<input name="dateFrom" type="date" required></label>
+      <label>结束日期<input name="dateTo" type="date" required></label>
+      <label>Agent<select name="agentId"><option value="">全部 Agent</option></select></label>
+      <button type="submit" class="primary">查看统计</button>
+    </form>
+    <section class="panel dashboard-overview" id="dashboard-overview" aria-label="统计概览"></section>
+    <p class="status panel pad dashboard-status" id="dashboard-status" role="status"></p>
+    <div id="dashboard-content" hidden>
+      <div class="dashboard-columns">
+        <section class="panel pad">
+          <h2>提问趋势</h2>
+          <div id="dashboard-chart" class="dashboard-chart" aria-label="提问趋势与日志入口"></div>
+        </section>
+        <section class="panel pad">
+          <h2>回答结果</h2>
+          <div id="dashboard-distribution" class="dashboard-distribution" aria-hidden="true"></div>
+          <div id="dashboard-results"></div>
+        </section>
+      </div>
+      <section class="panel dashboard-issues-panel">
+        <div class="panel-head"><h2>待排查问题</h2></div>
+        <div id="dashboard-issues-table" class="table-wrap">
+          <table>
+            <thead><tr><th>用户问题</th><th>回答结果</th><th>出现次数</th><th>最近出现</th></tr></thead>
+            <tbody id="dashboard-issues"></tbody>
+          </table>
+        </div>
+        <p id="dashboard-no-issues" class="status pad" hidden>所选范围内没有兜底或执行失败的提问。</p>
+      </section>
+    </div>
+  </template>
+
+  <template id="qa">
+    <div class="page-head"><div><h1>QA 知识库</h1><p>按场景、用户意图和问答条目维护标准答案。</p></div><div class="actions"><a class="button" href="/qa-template.xlsx" download="QA知识库导入模板.xlsx">下载 Excel 模板</a><button id="qa-new-scene" type="button" class="primary">新建场景</button></div></div>
+    <section class="panel qa-layout">
+      <aside class="qa-tree"><h2>场景与意图</h2><div id="qa-tree"></div></aside>
+      <div class="qa-content">
+        <div class="panel-head qa-toolbar"><h2 id="qa-path"></h2><div class="actions" id="qa-actions"></div></div>
+        <div class="table-wrap"><table id="qa-table"><thead><tr><th>标准问题</th><th>扩展问</th><th>标准答案</th><th>操作</th></tr></thead><tbody id="qa-rows"></tbody></table></div>
+        <p class="status pad" id="qa-status" role="status"></p>
+      </div>
+    </section>
+    <dialog id="qa-dialog">
+      <div class="panel-head"><h2 id="qa-dialog-title"></h2><form method="dialog"><button type="submit">关闭</button></form></div>
+      <form id="qa-form" class="pad">
+        <div id="qa-fields"></div>
+        <div class="actions"><button id="qa-submit" class="primary" type="submit"></button></div>
+        <p id="qa-dialog-status" class="status" role="status"></p>
+        <div id="qa-test-result" aria-live="polite"></div>
+      </form>
+    </dialog>
+  </template>
+
+  <template id="agents">
+    <div class="page-head">
+      <div><h1>Agent 搭建</h1><p>编排客服路由，连接意图分支和知识库。</p></div>
+      <div class="actions"><button type="button" id="agent-new">新建 Agent</button><button type="button" id="agent-delete" class="danger-action" hidden>删除 Agent</button><button type="button" id="agent-run">试运行</button><a id="agent-trial" class="button" href="/trial">打开试用页</a><button class="primary" type="button" id="agent-save">保存 Agent</button></div>
+    </div>
+    <div class="panel agent-editor">
+      <header class="agent-toolbar actions">
+        <select id="agent-list" aria-label="选择 Agent"></select>
+        <button type="button" id="agent-context" aria-controls="agent-fields" aria-pressed="false">上下文配置</button>
+        <details class="agent-palette"><summary>＋ 添加节点</summary><div class="agent-palette-options">
+          <button type="button" data-add-node="prompt">提示词处理</button>
+          <button type="button" data-add-node="classifier">意图分类</button>
+          <button type="button" data-add-node="answer">知识问答</button>
+          <button type="button" data-add-node="reply">固定回复</button>
+        </div></details>
+        <p id="agent-status" class="status" role="status"></p>
+      </header>
+      <section class="agent-canvas" aria-label="Agent 流程">
+        <div class="agent-viewport" id="agent-viewport"><div id="agent-extent"><div id="agent-graph" class="agent-graph"></div></div></div>
+        <div class="agent-canvas-bottom"><p id="agent-canvas-status" role="status">拖动空白处平移，从端口拖线连到目标节点。</p><div class="agent-zoom">
+          <button type="button" id="agent-minus" aria-label="缩小">−</button><output id="agent-scale">100%</output><button type="button" id="agent-plus" aria-label="放大">＋</button><button type="button" id="agent-fit">适应画布</button>
+        </div></div>
+      </section>
+      <section class="agent-inspector">
+        <div class="panel-head"><h2 id="agent-section">节点配置</h2><button type="button" id="agent-delete-node" class="danger-action" hidden>删除节点</button></div>
+        <div class="pad" id="agent-fields"></div>
+      </section>
+    </div>
+    <dialog id="agent-delete-dialog" aria-labelledby="agent-delete-title" aria-describedby="agent-delete-message">
+      <div class="panel-head"><h2 id="agent-delete-title">删除 Agent</h2></div>
+      <div class="pad"><p id="agent-delete-message"></p>
+        <div class="actions"><button type="button" id="agent-delete-cancel" autofocus>取消</button><button type="button" class="danger-action" id="agent-delete-confirm">确认删除</button></div>
+      </div>
+    </dialog>
+    <dialog id="agent-debug" class="agent-debug">
+      <div class="panel-head"><h2>试运行已保存的工作流</h2><form method="dialog"><button type="submit">关闭</button></form></div>
+      <div class="pad">
+        <form id="agent-debug-form" class="composer">
+          <input name="question" placeholder="输入问题，可在本次试运行中连续追问" aria-label="试运行问题" required maxlength="2000">
+          <button type="submit" class="primary">运行</button>
+        </form>
+        <p id="agent-debug-status" role="status" class="status"></p>
+        <div id="agent-debug-result"></div>
+      </div>
+    </dialog>
+  </template>
+
+  <template id="rag">
+    <div class="page-head">
+      <div><h1>RAG 知识库</h1><p>上传文档、设置切片与检索参数，再验证召回结果。</p></div>
+      <button type="button" id="rag-new-library" class="primary">新建知识库</button>
+    </div>
+    <section class="panel qa-layout">
+      <aside class="qa-tree"><h2>知识库</h2><div id="rag-libraries"></div></aside>
+      <div class="qa-content">
+        <div class="panel-head qa-toolbar"><h2 id="rag-name">全部知识库</h2><div class="actions" id="rag-actions"></div></div>
+        <div class="rag-config actions" id="rag-config" hidden></div>
+        <div class="table-wrap"><table id="rag-table" hidden><thead><tr><th>文件</th><th>索引状态</th><th>切片数</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="rag-rows"></tbody></table></div>
+        <p class="status pad" id="rag-status" role="status"></p>
+      </div>
+    </section>
+    <dialog id="rag-dialog">
+      <div class="panel-head"><h2 id="rag-dialog-title"></h2><form method="dialog"><button type="submit">关闭</button></form></div>
+      <form id="rag-form" class="pad">
+        <div id="rag-fields"></div>
+        <div class="actions"><button id="rag-submit" type="submit" class="primary"></button></div>
+        <p id="rag-dialog-status" class="status" role="status"></p>
+        <div id="rag-result" aria-live="polite"></div>
+      </form>
+    </dialog>
+  </template>
+</body>
+</html>

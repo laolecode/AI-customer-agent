@@ -1,0 +1,21 @@
+# Local credentials
+.env
+.env.*
+!.env.example
+.envrc
+
+# Local services and build artifacts
+node_modules/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+!/代码仓/演示资料/邻里到家演示.sqlite
+.DS_Store
+*.inspect.ndjson
+~$*
+
+# Reference materials outside the published V1.1 project
+/项目资料/
+/需求分析/*v1.0.*
