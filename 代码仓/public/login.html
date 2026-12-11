@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>进入知答工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="access-page">
+  <main class="access-window">
+    <section class="access-intro">
+      <span class="mark" aria-hidden="true">知</span>
+      <h1>知答工作台</h1>
+      <p>体验邻里到家上门服务客服，了解上门、订单、退款和售后流程。</p>
+      <a class="button access-trial" href="/trial">直接试用</a>
+      <small>无需账号，可开始一段试用对话。</small>
+    </section>
+    <section class="access-signin">
+      <h2>管理员登录</h2>
+      <form id="login-form" method="post">
+        <label>账号<input name="username" autocomplete="username" maxlength="40" required></label>
+        <label>密码<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <button class="primary" type="submit" disabled>登录工作台</button>
+        <p class="status" id="login-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

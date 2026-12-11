@@ -6,7 +6,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { createApp } from '../server.js';
 
 test('Excel 模板可下载，按列导入扩展问，重复跳过，错误行不写入', async (t) => {
-  const app = createApp({ dbPath: ':memory:' });
+  const app = createApp({ authenticate: false, dbPath: ':memory:' });
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
   t.after(() => new Promise((resolve) => app.close(resolve)));

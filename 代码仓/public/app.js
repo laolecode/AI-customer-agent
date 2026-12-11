@@ -3,6 +3,7 @@ import { agentPage } from './agent-page.js';
 import { ragPage } from './rag-page.js';
 import { dashboardPage } from './dashboard-page.js';
 import { withDateBounds } from './date-filters.js';
+import { usersPage } from './users-page.js';
 
 const $ = (selector) => document.querySelector(selector);
 const pages = {
@@ -13,6 +14,7 @@ const pages = {
   '/agents': ['Agent 搭建', 'agents'],
   '/rag': ['RAG 知识库', 'rag'],
   '/dashboard': ['数据看板', 'dashboard'],
+  '/users': ['用户管理', 'users'],
 };
 const labels = { qa: 'QA 直答', rag: 'RAG 回答', fallback: '兜底', failed: '执行失败' };
 const [title, view] = pages[location.pathname];
@@ -21,6 +23,24 @@ $('#crumb').textContent = title;
 document.title = title + ' · 知答工作台';
 document.querySelector('nav a[href="' + location.pathname + '"]').setAttribute('aria-current', 'page');
 $('#main').append(document.getElementById(view).content.cloneNode(true));
+const { user } = await api('/api/access');
+if (user) {
+  $('#account-name').textContent = user.name;
+  $('#account-name').hidden = $('#account-logout').hidden = false;
+  $('#account-logout').addEventListener('click', async () => {
+    try {
+      await api('/api/logout', undefined, 'POST');
+      sessionStorage.removeItem('zhida-trial-session');
+      location.replace('/login');
+    } catch (cause) {
+      status($('#account-name'), cause.message, true);
+    }
+  });
+} else {
+  document.body.classList.add('guest-workspace');
+  $('#account-login').hidden = false;
+  $('.brand').href = '/trial';
+}
 
 function element(tag, content = '', className) {
   const node = document.createElement(tag);
@@ -35,13 +55,14 @@ function status(node, message, failed = false) {
 }
 
 async function api(path, data, method = data === undefined ? 'GET' : 'POST') {
-  const options = data === undefined ? { method } : {
+  const options = data === undefined ? { method, headers: { 'X-Zhida-Request': '1' } } : {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Zhida-Request': '1' },
     body: JSON.stringify(data),
   };
   const response = await fetch(path, options);
   const json = await response.json();
+  if (response.status === 401 && location.pathname !== '/trial') location.replace('/login');
   if (!response.ok) throw Object.assign(new Error(json.error || '请求失败。'), { field: json.field, status: response.status });
   return json;
 }
@@ -148,7 +169,7 @@ function trialTrace(execution) {
   if (hit) trace.append(hit);
   for (const label of citations(execution)) trace.append(element('p', '引用：' + label));
   if (execution.error) trace.append(element('p', execution.error));
-  trace.append(details);
+  if (user) trace.append(details);
 }
 
 async function trial() {
@@ -200,7 +221,7 @@ async function trial() {
   function updateSessionBar(hasTurns) {
     const link = $('#trial-session-log');
     $('#trial-session-label').textContent = activeSession ? '会话 ' + activeSession.sessionId : '';
-    link.hidden = !hasTurns;
+    link.hidden = !hasTurns || !user;
     if (hasTurns) link.href = '/logs?sessionId=' + encodeURIComponent(activeSession.sessionId);
     older.hidden = nextBefore === null;
   }
@@ -208,7 +229,7 @@ async function trial() {
   function remember(sessionId) {
     activeSession = { agentId: picker.value, sessionId };
     editorLink.href = '/agents?agent=' + encodeURIComponent(activeSession.agentId);
-    editorLink.hidden = false;
+    editorLink.hidden = !user;
     editorNav.href = editorLink.href;
     sessionStorage.setItem(key, JSON.stringify(activeSession));
     params.set('agent', activeSession.agentId);
@@ -470,6 +491,7 @@ const init = {
   agents: () => agentPage({ api, element, status }),
   rag: () => ragPage({ api, element, status }),
   dashboard: () => dashboardPage({ api, element, status, formatTime }),
+  users: () => usersPage({ api, element, status, formatTime, user }),
 };
 init[view]().catch((cause) => {
   const feedback = document.querySelector('main .status') || element('p', '', 'status');

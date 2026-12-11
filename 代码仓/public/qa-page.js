@@ -177,7 +177,7 @@ export async function qaPage({ api, element, status }) {
         throw Error('请选择 5 MB 以内的 .xlsx 文件。');
       }
       const response = await fetch('/api/qa/import?' + new URLSearchParams({ intentId: intent.id }), {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Zhida-Request': '1' }, body: file,
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error || '导入失败。');

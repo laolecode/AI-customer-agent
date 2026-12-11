@@ -15,6 +15,8 @@ import { qaWorkbookMaxBytes, readQaWorkbook } from './qa-xlsx.js';
 import { createRagStore } from './rag.js';
 import { maxFileBytes } from './rag-text.js';
 import { error, field } from './validation.js';
+import { createAuth } from './auth.js';
+import { transaction } from './database.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 function presetModels() {
@@ -25,8 +27,21 @@ function presetModels() {
   }];
 }
 
+function trialReply(turn) {
+  const { question, answer, result, path, intent, ragEvidence } = turn;
+  return {
+    question, answer: result === 'failed' ? '本轮暂时无法完成，请稍后重试。' : answer,
+    result, path, intent,
+    ragEvidence: ragEvidence && { citations: ragEvidence.citations.map(({ source, location }) => ({ source, location })) },
+  };
+}
+
 const assets = {
   '/': ['index.html', 'text/html'],
+  '/login': ['login.html', 'text/html'],
+  '/users': ['index.html', 'text/html'],
+  '/login.js': ['login.js', 'text/javascript'],
+  '/users-page.js': ['users-page.js', 'text/javascript'],
   '/trial': ['index.html', 'text/html'],
   '/logs': ['index.html', 'text/html'],
   '/qa': ['index.html', 'text/html'],
@@ -149,12 +164,13 @@ async function answerFromRag(config, question, context, chunks, prompt) {
   return { answer: answer.trim(), citations: chunks.filter(({ id }) => citationIds.includes(id)) };
 }
 
-export function createApp({ dbPath = resolve(root, 'data/workbench.sqlite'), modelTimeoutMs = 90_000, modelPresets = presetModels() } = {}) {
+export function createApp({ dbPath = resolve(root, 'data/workbench.sqlite'), modelTimeoutMs = 90_000, modelPresets = presetModels(), authenticate = true } = {}) {
   if (dbPath !== ':memory:') {
     mkdirSync(dirname(dbPath), { recursive: true, mode: 0o700 });
     closeSync(openSync(dbPath, 'a', 0o600));
   }
   const db = new DatabaseSync(dbPath);
+  const auth = authenticate ? createAuth(db) : null;
   db.exec(`
     CREATE TABLE IF NOT EXISTS model_selection (
       id INTEGER PRIMARY KEY CHECK (id = 1), modelId TEXT NOT NULL
@@ -326,11 +342,56 @@ export function createApp({ dbPath = resolve(root, 'data/workbench.sqlite'), mod
       const port = server.address().port;
       const origins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
       if (!origins.includes('http://' + req.headers.host) ||
-          (req.headers.origin && !origins.includes(req.headers.origin))) {
+          (req.headers.origin && !origins.includes(req.headers.origin)) ||
+          (auth && req.headers['sec-fetch-site'] === 'cross-site' && req.method !== 'GET')) {
         throw error(403, '请从本机地址打开工作台。');
       }
       const url = new URL(req.url, origins[0]);
       const route = url.pathname;
+      const isGet = req.method === 'GET';
+      const asset = isGet && Object.hasOwn(assets, route) && assets[route];
+      let user;
+      let guest;
+      if (auth) {
+        if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-zhida-request'] !== '1')
+          throw error(403, '请从工作台页面提交请求。');
+        user = auth.user(req);
+        if (req.method === 'POST' && route === '/api/login') {
+          await auth.signIn(req, res, await body(req, 4096));
+          return send(200, { ok: true });
+        }
+        if (req.method === 'POST' && route === '/api/logout') {
+          auth.signOut(req, res);
+          return send(200, { ok: true });
+        }
+        if (isGet && route === '/api/access') return send(200, { user: user ?? null });
+        if (!user) {
+          const publicAsset = asset && (route === '/login' || route === '/trial' || /\.js$|\.css$/.test(route));
+          if (route === '/trial' && isGet) auth.guest(req, res, true);
+          guest = auth.guest(req, res, false);
+          const trialApi = guest && ((isGet && (route === '/api/agents' && !url.search ||
+            /^\/api\/conversations\/[a-z0-9-]+$/.test(route))) ||
+            (req.method === 'POST' && ['/api/sessions', '/api/turns'].includes(route)));
+          if (!publicAsset && !trialApi) {
+            if (asset && asset[1] === 'text/html') {
+              res.writeHead(303, { Location: '/login', 'Cache-Control': 'no-store' });
+              return res.end();
+            }
+            throw error(401, '请先登录管理员账号。');
+          }
+        }
+        if (user && isGet && route === '/api/users') return send(200, auth.list());
+        if (user && req.method === 'POST' && route === '/api/users') {
+          const { username, password } = await body(req, 4096);
+          return send(201, auth.add(username, password));
+        }
+        const account = /^\/api\/users\/([a-z0-9-]+)\/password$/.exec(route);
+        if (user && req.method === 'PATCH' && account) {
+          const { password } = await body(req, 4096);
+          auth.reset(account[1], password);
+          return send(200, { ok: true });
+        }
+      }
       if (req.method === 'GET' && Object.hasOwn(assets, route)) {
         const [file, type] = assets[route];
         return send(200, await readFile(resolve(root, 'public', file)), type);
@@ -450,7 +511,12 @@ export function createApp({ dbPath = resolve(root, 'data/workbench.sqlite'), mod
       }
       const conversation = /^\/api\/conversations\/([a-z0-9-]+)$/.exec(route);
       if (req.method === 'GET' && conversation) {
-        return send(200, conversations.read(conversation[1], url.searchParams));
+        if (guest && !auth.ownsTrial(conversation[1], guest)) throw error(404, '会话不存在。');
+        const data = conversations.read(conversation[1], url.searchParams);
+        return send(200, guest ? {
+          session: { id: data.session.id, agentId: data.session.agentId },
+          turns: data.turns.map(trialReply), nextBefore: data.nextBefore,
+        } : data);
       }
       if (req.method === 'POST' && route.startsWith('/api/')) {
         const input = await body(req);
@@ -473,12 +539,17 @@ export function createApp({ dbPath = resolve(root, 'data/workbench.sqlite'), mod
         if (route === '/api/sessions') {
           const agent = agents.get(field(input, 'agentId', 80));
           const id = randomUUID();
-          db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(
-            id, agent.id, agent.version, new Date().toISOString(),
-          );
+          transaction(db, () => {
+            db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(id, agent.id, agent.version, new Date().toISOString());
+            if (guest) auth.rememberTrial(id, guest);
+          });
           return send(201, { id });
         }
-        if (route === '/api/turns') return send(201, await run(input));
+        if (route === '/api/turns') {
+          if (guest && !auth.ownsTrial(field(input, 'sessionId', 80), guest)) throw error(404, '会话不存在。');
+          const turn = await run(input);
+          return send(201, guest ? trialReply(turn) : turn);
+        }
       }
       throw error(404, '未找到请求的页面或接口。');
     } catch (cause) {

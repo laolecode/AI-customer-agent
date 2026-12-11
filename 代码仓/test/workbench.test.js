@@ -59,7 +59,7 @@ test('模型配置、QA 管理、Agent 路由与版本、重启后的执行日�
     { id: 'kimi-code', label: 'Kimi Code', baseUrl: upstream + '/coding/v1', model: 'k3.1-pro', key: 'test-secret' },
     { id: 'backup', label: '备用预设', baseUrl: upstream, model: 'backup', key: 'backup-secret' },
   ];
-  let app = createApp({ dbPath, modelPresets });
+  let app = createApp({ authenticate: false, dbPath, modelPresets });
   let appUrl = await start(app);
   t.after(async () => {
     await Promise.all([stop(stub), stop(app)]);
@@ -166,7 +166,7 @@ test('模型配置、QA 管理、Agent 路由与版本、重启后的执行日�
   assert.equal((await ask('七天可以退吗？')).result, 'fallback');
 
   await stop(app);
-  app = createApp({ dbPath, modelPresets });
+  app = createApp({ authenticate: false, dbPath, modelPresets });
   appUrl = await start(app);
   assert.deepEqual(await request('/api/logs?id=' + qa.id), [qa]);
   assert.equal((await request('/api/logs?sessionId=' + sessionId)).length, 6);
@@ -250,7 +250,7 @@ test('模型配置、QA 管理、Agent 路由与版本、重启后的执行日�
   assert.match(cycle.error, /循环/);
 
   await stop(app);
-  app = createApp({ dbPath, modelPresets });
+  app = createApp({ authenticate: false, dbPath, modelPresets });
   appUrl = await start(app);
   assert.equal((await request(configPath)).version, updated.version);
   assert.equal((await ask('商品质保多久？')).configId, before.version);
@@ -286,7 +286,7 @@ test('模型配置、QA 管理、Agent 路由与版本、重启后的执行日�
     assert.deepEqual(input.history.map((turn) => turn.question), ['已寄回', '查询进度']);
   }
   await stop(app);
-  app = createApp({ dbPath, modelPresets });
+  app = createApp({ authenticate: false, dbPath, modelPresets });
   appUrl = await start(app);
   const restartIndex = requests.length;
   await compactAsk('新的追问');
@@ -311,7 +311,7 @@ test('删除意图分类和 Agent 后的工作流、知识绑定和历史会话'
   const dir = await mkdtemp(join(tmpdir(), 'zhida-delete-'));
   const dbPath = join(dir, 'workbench.sqlite');
   const options = { dbPath, modelPresets: [{ id: 'local-test', model: 'local-test', key: 'local-test' }] };
-  let app = createApp(options);
+  let app = createApp({ ...options, authenticate: false });
   t.after(async () => {
     if (app.listening) await stop(app);
     await rm(dir, { recursive: true, force: true });
@@ -389,7 +389,7 @@ test('删除意图分类和 Agent 后的工作流、知识绑定和历史会话'
   ]);
   await request('/api/agents/' + unused.id, 'DELETE', { version: unused.version });
   await stop(app);
-  app = createApp(options);
+  app = createApp({ ...options, authenticate: false });
   base = await start(app);
   await request(path, 'GET', undefined, 404);
   await request(path, 'PATCH', renamed, 404);

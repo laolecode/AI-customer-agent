@@ -21,13 +21,33 @@
       <div class="group">模型与试用</div>
       <a href="/"><span aria-hidden="true">⚙</span>模型配置</a>
       <a href="/trial"><span aria-hidden="true">↗</span>Web 试用</a>
+      <a href="/users"><span aria-hidden="true">◇</span>用户管理</a>
     </nav>
     <div class="local"><span></span>本地工作区</div>
   </aside>
   <div class="work">
-    <header class="top"><span>工作台</span><span class="slash">/</span><strong id="crumb"></strong></header>
+    <header class="top"><span>工作台</span><span class="slash">/</span><strong id="crumb"></strong><div id="account-actions"><a href="/login" id="account-login" hidden>管理员登录</a><span id="account-name" hidden></span><button id="account-logout" type="button" hidden>退出登录</button></div></header>
     <main id="main"></main>
   </div>
+
+  <template id="users">
+    <div class="page-head"><div><h1>用户管理</h1><p>管理可以访问全部工作台模块的管理员账号。</p></div><button class="primary" id="add-user" type="button">新增管理员</button></div>
+    <section class="panel">
+      <div class="panel-head"><h2>管理员账号</h2></div>
+      <div class="table-wrap"><table><thead><tr><th scope="col">账号</th><th scope="col">权限</th><th scope="col">创建时间</th><th scope="col">操作</th></tr></thead><tbody id="user-rows"></tbody></table></div>
+      <p class="status account-feedback" id="users-status" role="status"></p>
+    </section>
+    <dialog id="user-dialog" aria-labelledby="user-dialog-title">
+      <div class="panel-head"><h2 id="user-dialog-title"></h2></div>
+      <form id="user-form" class="pad">
+        <label id="user-name-label">账号<input name="username" autocomplete="off" minlength="3" maxlength="40" pattern="[A-Za-z0-9_.\-]{3,40}" required></label>
+        <label>密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <p class="status">密码至少 12 个字符。重置后，该账号需要重新登录。</p>
+        <div class="actions"><button type="button" id="user-cancel">取消</button><button class="primary" type="submit">保存</button></div>
+        <p class="status" id="user-status" role="status"></p>
+      </form>
+    </dialog>
+  </template>
 
   <template id="model">
     <div class="page-head"><div><h1>模型配置</h1><p>选择 Agent 共用的预设模型，并测试服务连接。</p></div><a class="button" href="/trial">打开试用页</a></div>

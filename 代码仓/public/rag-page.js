@@ -167,7 +167,7 @@ export async function ragPage({ api, element, status }) {
       const query = new URLSearchParams({ name: file.name, ...configInput(data) });
       if (document) query.set('replace', document.id);
       const response = await fetch(libraryPath(library.id) + '/documents?' + query, {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Zhida-Request': '1' }, body: file,
       });
       const responseData = await response.json();
       if (!response.ok) throw Error(responseData.error || '上传失败。');

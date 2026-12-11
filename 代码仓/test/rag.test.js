@@ -82,7 +82,7 @@ test('文档解析、语义切片、召回、索引切换及历史引用', async
   });
   const model = await start(upstream);
   const modelPresets = [{ id: 'kimi-code', label: 'Kimi Code', baseUrl: model, model: 'k3.1-pro', key: 'test-key' }];
-  let app = createApp({ dbPath, modelPresets, modelTimeoutMs: 400 });
+  let app = createApp({ authenticate: false, dbPath, modelPresets, modelTimeoutMs: 400 });
   let base = await start(app);
   t.after(async () => {
     await Promise.all([stop(upstream), stop(app)]);
@@ -250,7 +250,7 @@ test('文档解析、语义切片、召回、索引切换及历史引用', async
   assert.equal((await ask('维修地址在哪里？')).result, 'fallback');
 
   await stop(app);
-  app = createApp({ dbPath, modelPresets });
+  app = createApp({ authenticate: false, dbPath, modelPresets });
   base = await start(app);
   assert.equal((await search('Battery replacement ZX91'))[0].source, '配件手册.pdf');
   const logs = await request('/api/logs?result=rag&id=' + answer.id);

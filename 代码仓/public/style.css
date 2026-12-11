@@ -267,3 +267,23 @@ textarea:focus-visible { outline: 2px solid #3985ca; outline-offset: 2px; }
 .agent-debug h3 { font-size: 14px; margin: 14px 0 7px; }
 .agent-debug-path { margin: 0; padding-left: 24px; }
 #agent-debug-result > p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 12px; }
+/* Workbench entry and account management */
+body.access-page { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(18px, 5vw, 64px); background: #edf3ef; }
+.access-window { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 830px); padding: 0; border: 1px solid #c6d8d1; background: #fff; border-radius: 16px; overflow: hidden; }
+.access-intro, .access-signin { padding: clamp(28px, 6vw, 58px); }
+.access-intro { background: #173d35; color: #f0f7f3; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.access-intro .mark { background: #c5e6d3; color: #173d35; width: 42px; height: 42px; }
+.access-intro h1 { font-size: clamp(28px, 4vw, 40px); line-height: 1.2; }
+.access-intro p, .access-intro small { color: #d1e5dd; line-height: 1.6; }
+.access-intro .access-trial { margin-top: 12px; background: #eef8f2; color: #174838; border-color: #eef8f2; }
+.access-intro .access-trial:hover { background: #d3eddf; }
+.access-signin h2 { margin: 0 0 24px; font-size: 23px; }
+.access-signin form { display: grid; gap: 15px; }
+.access-signin form button { margin-top: 6px; }
+#account-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.account-feedback { padding: 0 16px 12px; }
+.guest-workspace .rail nav a:not([href="/trial"]), .guest-workspace .rail .group, .guest-workspace .rail .local { display: none; }
+@media (max-width: 720px) {
+  .access-window { grid-template-columns: 1fr; }
+  .top:has(#account-actions) { display: flex; }
+}

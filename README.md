@@ -21,7 +21,9 @@ cp -n '演示资料/邻里到家演示.sqlite' data/workbench.sqlite
 npm start
 ```
 
-在浏览器中打开 [Agent 搭建](http://127.0.0.1:4180/agents) 或 [Agent 试用](http://127.0.0.1:4180/trial)。在应用目录执行 `npm test` 可运行本地测试。
+打开 [工作台入口](http://127.0.0.1:4180/login)，可直接进入试用。需要管理权限时，在应用目录执行一次 `npm run admin:init`，在本机查看命令打印路径下的初始账号凭据。登录后可在「用户管理」中新增管理员或重置密码。在应用目录执行 `npm test` 可运行本地测试。
+
+HTTPS 反代应覆盖 `X-Forwarded-Proto` 为实际协议，使登录 Cookie 使用 `Secure`。公开提供试用时，访客提问也会使用工作台配置的模型额度。
 
 ## 演示与评测
 
